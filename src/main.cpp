@@ -90,6 +90,17 @@ int main() {
         return 1;
     }
 
+    
+    // Allow the reuse of a port that is in TIME_WAIT state, allows for quick restarts
+    int opt = 1;
+
+    if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR,
+                &opt, sizeof(opt)) == -1) {
+        perror("setsockopt failed");
+        close(server_fd);
+        return 1;
+    }
+
     sockaddr_in address{}; //creates an address structure to hold the server's address information.
     //what does sockaddr_in contain? It contains the following fields:
     // sin_family: specifies the address family (AF_INET for IPv4)          2 bytes    
