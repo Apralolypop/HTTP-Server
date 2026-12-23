@@ -3,6 +3,6 @@
 
 #include <string>
 
-std::string build_response(int status_code, const std::string& status_message, const std::string& body);
+std::string build_response(int status_code, const std::string& status_message, const std::string& body, const std::string& content_type = "text/plain");
 
 #endif
