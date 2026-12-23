@@ -54,7 +54,6 @@ std::string resolve_path(const std::string& base_path) {
         root_it++;
         resolved_it++;
     }
-
- 
+     
     return resolved.string();
 }
