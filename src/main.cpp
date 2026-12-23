@@ -10,9 +10,13 @@
 // Header includes
 #include "http/http_parser.h"
 #include "http/http_response.h"
+#include "http/mime_types.h"
+
 #include "filesys/path_resolver.h"
 #include "filesys/file_handler.h"
+
 #include "router/routing.h"
+
 
 // Macro definitions
 #define MAX_HEADER_SIZE 16384 // 16kb
@@ -177,9 +181,21 @@ int main() {
         std::cout << "Path: " << request->path << std::endl;
         std::cout << "Version: " << request->version << std::endl;
 
-        std::string file_content = read_file(resolve_path(routing_path(request->path)));
+        std::string resolved_path = resolve_path(routing_path(request->path));
+        if(resolved_path.empty()){
+            std::cerr << "resolve_path failed\n";
+            close(client_fd);
+            close(server_fd);
+            return 1;
+        }
+        else{
+            std::cout << "Resolved path: " << resolved_path << std::endl;
+        }
 
-        std::string response = build_response(200, "OK", "Hello, World!\n" + file_content);
+        std::string file_content = read_file(resolved_path);
+        std::string content_type = get_mime_type(resolved_path);
+
+        std::string response = build_response(200, "OK", "Hello, World!\n" + file_content, content_type);
 
         send(client_fd, response.c_str(), response.length(), 0);
     }
