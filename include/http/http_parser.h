@@ -5,11 +5,13 @@
 #include <optional>
 #include <sstream>
 #include <iostream>
+#include <unordered_map>
 
 struct HTTPRequest {
     std::string method;
     std::string path;
     std::string version;
+    std::unordered_map<std::string, std::string> headers;
 };
 
 std::optional<HTTPRequest> parse_request(const std::string& request);
