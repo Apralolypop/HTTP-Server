@@ -195,7 +195,7 @@ int main() {
         std::string file_content = read_file(resolved_path);
         std::string content_type = get_mime_type(resolved_path);
 
-        std::string response = build_response(200, "OK", "Hello, World!\n" + file_content, content_type);
+        std::string response = build_response(HTTPStatus::OK, "Hello, World!\n" + file_content, content_type);
 
         send(client_fd, response.c_str(), response.length(), 0);
     }
