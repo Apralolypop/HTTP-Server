@@ -10,6 +10,7 @@
 // Header includes
 #include "http/http_parser.h"
 #include "http/http_response.h"
+#include "http/http_status.h"
 #include "http/mime_types.h"
 
 #include "filesys/path_resolver.h"

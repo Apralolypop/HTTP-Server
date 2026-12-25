@@ -1,7 +1,6 @@
 #pragma once
 
 #include <string>
-#include <stdio>
 
 enum class HTTPStatus {
     OK = 200,

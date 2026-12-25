@@ -1,4 +1,5 @@
 #include "http/http_response.h"
+#include "http/http_status.h"
 
 std::string build_response(const HTTPStatus& status, const std::string& body, const std::string& content_type) {
     std::string response =

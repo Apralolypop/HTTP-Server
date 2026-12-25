@@ -1,7 +1,6 @@
 #include "http/http_status.h"
 
 #include <string>
-#include <stdio>
 
 std::string status_to_string(HTTPStatus status) {
     switch (status) {

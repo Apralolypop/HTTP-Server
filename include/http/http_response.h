@@ -3,6 +3,8 @@
 
 #include <string>
 
-std::string build_response(int status_code, const std::string& status_message, const std::string& body, const std::string& content_type = "text/plain");
+#include "http/http_status.h"
+
+std::string build_response(const HTTPStatus& status, const std::string& body, const std::string& content_type = "text/plain");
 
 #endif
