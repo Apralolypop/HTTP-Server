@@ -1,0 +1,9 @@
+#pragma once
+
+#include <string>
+#include <optional>
+#include <cstddef>
+
+inline constexpr std::size_t MAX_HEADER_SIZE = 16 * 1024;
+
+std::optional<std::string> receive_request(int client_fd);
