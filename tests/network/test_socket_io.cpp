@@ -4,6 +4,9 @@
 #include <iostream>
 #include <string>
 #include <cerrno>
+#include <thread>
+#include <array>
+
 
 #include <sys/socket.h>
 #include <unistd.h>
@@ -222,9 +225,165 @@ void test_invalid_socket() {
     assert(!result.has_value());
 }
 
+// ==================== Send Test Helper ====================
+
+std::string receive_test_data(int fd) {
+    std::string data;
+    char buffer[4096];
+
+    while (true) {
+        ssize_t result = recv(fd, buffer, sizeof(buffer), 0);
+
+        if (result < 0 && errno == EINTR) {
+            continue;
+        }
+
+        assert(result >= 0);
+
+        if (result == 0) {
+            break;
+        }
+
+        data.append(buffer, static_cast<std::size_t>(result));
+    }
+
+    return data;
+}
+
+// ==================== Send Response Tests ====================
+
+void test_send_response() {
+    int sockets[2];
+    create_socket_pair(sockets);
+
+    std::string response =
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Type: text/plain\r\n"
+        "Content-Length: 5\r\n"
+        "\r\n"
+        "Hello";
+
+    bool result = send_response(sockets[0], response);
+
+    assert(result);
+
+    shutdown(sockets[0], SHUT_WR);
+
+    std::string received = receive_test_data(sockets[1]);
+
+    assert(received == response);
+
+    close_socket_pair(sockets);
+}
+
+void test_send_empty_response() {
+    int sockets[2];
+    create_socket_pair(sockets);
+
+    std::string response = "";
+
+    bool result = send_response(sockets[0], response);
+
+    assert(result);
+
+    shutdown(sockets[0], SHUT_WR);
+
+    std::string received = receive_test_data(sockets[1]);
+
+    assert(received.empty());
+
+    close_socket_pair(sockets);
+}
+
+void test_send_binary_response() {
+    int sockets[2];
+    create_socket_pair(sockets);
+
+    // Contains embedded null characters
+    std::string response("A\0B\0C", 5);
+
+    bool result = send_response(sockets[0], response);
+
+    assert(result);
+
+    shutdown(sockets[0], SHUT_WR);
+
+    std::string received = receive_test_data(sockets[1]);
+
+    assert(received.size() == 5);
+    assert(received == response);
+
+    close_socket_pair(sockets);
+}
+
+void test_send_large_response() {
+    int sockets[2];
+    create_socket_pair(sockets);
+
+    // Reduce the socket's sending buffer
+    int buffer_size = 4096;
+
+    int result = setsockopt(
+        sockets[0],
+        SOL_SOCKET,
+        SO_SNDBUF,
+        &buffer_size,
+        sizeof(buffer_size)
+    );
+
+    assert(result == 0);
+
+    // Create a 1 MiB response with varying characters
+    std::string response;
+
+    for (std::size_t i = 0; i < 1024 * 1024; ++i) {
+        response += static_cast<char>('A' + i % 26);
+    }
+
+    std::string received;
+
+    // Receive data concurrently to avoid blocking the sender
+    std::thread receiver([&]() {
+        received = receive_test_data(sockets[1]);
+    });
+
+    bool success = send_response(sockets[0], response);
+
+    shutdown(sockets[0], SHUT_WR);
+
+    receiver.join();
+
+    assert(success);
+    assert(received.size() == response.size());
+    assert(received == response);
+
+    close_socket_pair(sockets);
+}
+
+void test_send_invalid_socket() {
+    bool result = send_response(-1, "Hello");
+
+    assert(!result);
+}
+
+void test_send_disconnected_client() {
+    int sockets[2];
+    create_socket_pair(sockets);
+
+    // Disconnect the receiving socket
+    close(sockets[1]);
+
+    bool result = send_response(sockets[0], "Hello");
+
+    assert(!result);
+
+    close(sockets[0]);
+}
+
 // ==================== Main ====================
 
 int main() {
+    // Receive tests
     test_complete_request();
     test_large_request();
     test_split_header_terminator();
@@ -237,6 +396,14 @@ int main() {
     test_oversized_complete_headers();
 
     test_invalid_socket();
+
+    // Send tests
+    test_send_response();
+    test_send_empty_response();
+    test_send_binary_response();
+    test_send_large_response();
+    test_send_invalid_socket();
+    test_send_disconnected_client();
 
     std::cout << "All socket I/O tests passed!\n";
 

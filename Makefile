@@ -1,6 +1,6 @@
 
 CXX = g++
-CXXFLAGS = -std=c++17 -Wall -Wextra -I./include
+CXXFLAGS = -std=c++17 -Wall -Wextra -I./include -pthread
 
 # Source files
 SRC = $(shell find src -name '*.cpp')

@@ -20,7 +20,7 @@ void test_valid_request() {
 
 void test_invalid_method() {
     auto result = parse_request(
-        "POST / HTTP/1.1\r\nHost: localhost\r\n\r\n"
+        "DELETE / HTTP/1.1\r\nHost: localhost\r\n\r\n"
     );
 
     assert(!result.has_value());

@@ -140,7 +140,7 @@ int main() {
 
         std::string response = build_response(HTTPStatus::OK, "Hello, World!\n" + file_content, content_type);
 
-        send(client_fd, response.c_str(), response.length(), 0);
+        send_response(client_fd, response);
     }
 
 /*

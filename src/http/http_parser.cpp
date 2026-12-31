@@ -3,13 +3,53 @@
 #include <algorithm>
 #include <cctype>
 #include <sstream>
+#include <charconv>
+#include <system_error>
 
 static bool parse_headers(std::istringstream& stream, HTTPRequest& req);
 static bool is_valid_header_name(const std::string& name);
 static bool is_valid_header_value(const std::string& value);
 
+// Flow:
+// Check if the request has a header ending
+// If do, separate the request into head and body
+// Parse the head
+// If content-length header, check if body is complete
+// Failure at any steps return nullopt, otherwise return the parsed request
+std::optional<HTTPRequest> parse_request(const std::string& request) {  
+    auto header_end = request.find("\r\n\r\n");
 
-std::optional<HTTPRequest> parse_request(const std::string& request){
+    if (header_end == std::string::npos) {
+        return std::nullopt;
+    }
+
+    std::size_t body_start = header_end + 4;
+
+    auto req = parse_request_head(request.substr(0, body_start));
+
+    if (!req.has_value()) {
+        return std::nullopt;
+    }
+
+    auto content_length = get_content_length(*req);
+
+    if (content_length.has_value()) {
+        if (body_start + *content_length != request.size()) {
+            return std::nullopt;
+        }
+
+        req->body = request.substr(body_start, *content_length);
+    }
+    else
+    {
+        return std::nullopt;
+    }
+
+    return req;
+}
+
+
+std::optional<HTTPRequest> parse_request_head(const std::string& request){
     HTTPRequest req;
 
     std::istringstream stream(request); // Creates a stream from the request string to read it line by line
@@ -39,7 +79,7 @@ std::optional<HTTPRequest> parse_request(const std::string& request){
         return std::nullopt;
     }
 
-    if(req.method != "GET") { // Temporarily only supports GET requests, but can be expanded to support other methods in the future
+    if(req.method != "GET" && req.method != "POST") { // Temporarily only supports GET and POST requests, but can be expanded to support other methods in the future
         return std::nullopt;
     }
 
@@ -64,6 +104,26 @@ std::optional<HTTPRequest> parse_request(const std::string& request){
     return req;
 
 }
+
+// Returns the content length if present, otherwise returns 0. Returns nullopt if the content length is invalid.
+std::optional<std::size_t> get_content_length(const HTTPRequest& request) {
+    auto it = request.headers.find("content-length");
+
+    if (it != request.headers.end()) {
+        std::size_t content_length = 0;
+
+        auto result = std::from_chars(it->second.data(), it->second.data() + it->second.size(), content_length);
+
+        if (result.ec != std::errc{} ||
+            result.ptr != it->second.data() + it->second.size()) {
+            return std::nullopt;
+        }
+
+        return content_length;
+    }
+
+    return 0;
+} 
 
 
 static bool parse_headers(std::istringstream& stream, HTTPRequest& req){
