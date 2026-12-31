@@ -12,6 +12,7 @@
 #include "http/http_response.h"
 #include "http/http_status.h"
 #include "http/mime_types.h"
+#include "network/socket_io.h"
 
 #include "filesys/path_resolver.h"
 #include "filesys/file_handler.h"
@@ -19,64 +20,13 @@
 #include "router/routing.h"
 
 
-// Macro definitions
-#define MAX_HEADER_SIZE 16384 // 16kb
+// Macro definitions    
 
 // Data declarations
 
 // Data definitions
 
 // Function declarations
-
-std::string read_request(int client_fd);
-
-// Function definitions
-
-// read_request reads the HTTP request and transforms it into a string
-std::string read_request(int client_fd){
-    std::string str = "";
-
-    char buffer[1024];
-
-    ssize_t bytes_received;
-
-    while(true){
-        bytes_received = recv(client_fd, buffer, sizeof(buffer), 0);  // >0 receives bytes, 0 connection close, <0 error
-
-        if(bytes_received == -1) {
-            std::cerr << "recv failed\n";
-
-            if(errno == EINTR) {
-                continue;
-            }
-            return ""; // This returns 2 "\0", {"\0", "\0"}
-        }else if(bytes_received == 0) {
-            std::cout << "Client disconnected\n";
-            return ""; // This returns 2 "\0", {"\0", "\0"}
-        }else {
-            std::cout << "read_request received " << bytes_received << " bytes: ";
-            std::cout.write(buffer, bytes_received); //writes bytes_received bytes since the bytes sent doesn't have a '\0' at the end
-            std::cout << std::endl;
-
-            str.append(buffer, bytes_received); 
-        }
-
-        if(str.size() > MAX_HEADER_SIZE){
-            std::cerr << "HTTP headers too large";
-            close(client_fd);
-            return "";
-        }
-
-        //Checks if the string ends with \r\n\r\n
-        if(str.size() >= 4 && "\r\n\r\n" == str.substr(str.size() - 4)){
-            break;
-        }
-
-
-    }
-
-    return str;
-}
 
 
 // Main
@@ -140,10 +90,7 @@ int main() {
 
     sockaddr_in client_address{}; //creates another sockaddr_in structure
     socklen_t client_length = sizeof(client_address); 
-    //Creates that holds the size of the client address structure, which is used later when accepting a connection from a client.
-    // The size is 16 bytes, which is the size of the sockaddr_in structure.
-
-    // Program stops here and waits until there is a connection
+    
     int client_fd = accept(server_fd, reinterpret_cast<sockaddr*>(&client_address), &client_length); //Two pass by pointer
 
     if(client_fd == -1) {
@@ -154,21 +101,16 @@ int main() {
 
     std::cout << "Client connected\n";
 
+    std::optional<std::string> raw_request = receive_request(client_fd);
 
-    //recv(client_fd, buffer, sizeof(buffer), 0) receives data from client
-    //send(client_fd, buffer, sizeof(buffer), 0) sends data to client
-    //
-
-
-    std::string response = read_request(client_fd);
-    if(response.empty()){
-        std::cerr << "read_request failed\n";
+    if (!raw_request.has_value()) {
+        std::cerr << "receive_request failed\n";
         close(client_fd);
         close(server_fd);
         return 1;
     }
-    
-    std::optional<HTTPRequest> request = parse_request(response);
+
+    std::optional<HTTPRequest> request = parse_request(*raw_request);
     if(!request.has_value()){
         std::cerr << "parse_request failed\n";
         close(client_fd);
@@ -200,29 +142,6 @@ int main() {
 
         send(client_fd, response.c_str(), response.length(), 0);
     }
-
-/* 
-    while (true) {
-    sockaddr_in client_address{};
-    socklen_t client_length = sizeof(client_address);
-
-    int client_fd = accept(
-        server_fd,
-        reinterpret_cast<sockaddr*>(&client_address),
-        &client_length
-    );
-
-    if (client_fd == -1) {
-        std::cerr << "accept failed\n";
-        continue;
-    }
-
-    std::cout << "Client connected!" << std::endl;
-
-    close(client_fd);
-}
-*/
-
 
 /*
 An HHTP request looks like this:
