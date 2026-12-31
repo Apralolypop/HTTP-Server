@@ -3,6 +3,11 @@
 #include <sys/socket.h>
 #include <cerrno>
 
+// Function definitions
+std::optional<std::string> receive_request(int client_fd);
+bool send_response(int client_fd, const std::string& response);
+
+
 std::optional<std::string> receive_request(int client_fd) {
     char buffer[4096];
     std::string request;
@@ -52,4 +57,28 @@ std::optional<std::string> receive_request(int client_fd) {
             return std::nullopt;
         }
     }
+}
+
+bool send_response(int client_fd, const std::string& response) {
+    ssize_t bytes_sent = 0;
+
+    while(bytes_sent < static_cast<ssize_t>(response.size())) {
+        
+        ssize_t result = send(client_fd, response.c_str() + bytes_sent, response.size() - bytes_sent, MSG_NOSIGNAL);
+
+        if (result < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return false;
+        }
+
+        if (result == 0) {
+            return false;
+        }
+
+        bytes_sent += result;
+    }
+
+    return true;
 }
